@@ -1,0 +1,96 @@
+/*
+* Ejemplo tranmisor CAN
+*/
+#include <SPI.h>
+#include <mcp2515.h>
+#include "DHT.h"
+
+#define DHTPIN 4 // Pin donde está conectado el sensor
+#define DHTTYPE DHT22 // Sensor DHT22
+DHT dht(DHTPIN, DHTTYPE);
+
+#define btn 3
+#define SOUND A0   // Sensor de sonido
+
+struct can_frame canMsg1;
+MCP2515 mcp2515(10);
+
+bool state = 0;
+
+void setup() {
+
+  canMsg1.can_id = 0x01;
+  canMsg1.can_dlc = 1;
+  canMsg1.data[0] = 0x00;
+  canMsg1.data[1] = 0x00;
+
+  mcp2515.reset();
+  mcp2515.setBitrate(CAN_125KBPS);
+  mcp2515.setNormalMode();
+
+  Serial.begin(9600);
+  Serial.println("Iniciando...");
+
+  pinMode(btn, INPUT_PULLUP);
+  dht.begin();
+}
+
+void loop() {
+
+  delay(2000);
+
+  float h = dht.readHumidity(); // Leemos la Humedad
+  float t = dht.readTemperature(); // Leemos la temperatura en grados Celsius
+  float f = dht.readTemperature(true); // Leemos la temperatura en grados Fahrenheit
+
+  int sonido = analogRead(SOUND);   // Lectura sensor de sonido
+
+  int k = int(t * 10);
+  int j = int(h);
+
+  //--------Enviamos las lecturas por el puerto serial-------------
+  Serial.print("Humedad ");
+  Serial.print(h);
+  Serial.print(" %t");
+
+  Serial.print("Temperatura: ");
+  Serial.print(t);
+  Serial.print(" *C ");
+  Serial.print(f);
+  Serial.println(" *F");
+
+  Serial.print(k);
+  Serial.println(" o");
+  Serial.print(j);
+  Serial.println(" o");
+
+  canMsg1.can_id = 0x01;
+  canMsg1.can_dlc = 8;
+
+  canMsg1.data[0] = j;          // humedad
+  canMsg1.data[1] = t;          // temperatura
+  canMsg1.data[2] = sonido / 4; // sonido (0-255)
+  canMsg1.data[3] = 0x00;
+  canMsg1.data[4] = 0x00;
+  canMsg1.data[5] = 0x00;
+  canMsg1.data[6] = 0x00;
+  canMsg1.data[7] = 0x00;
+
+  mcp2515.sendMessage(&canMsg1);
+
+  /*if (!digitalRead(btn)) {
+    while (!digitalRead(btn)) {
+      delay(10);
+    }
+    state = !state;
+
+    if (state) {
+      canMsg1.data[0] = 0x01;
+    }
+    else {
+      canMsg1.data[0] = 0x00;
+    }
+
+    mcp2515.sendMessage(&canMsg1);
+  }*/
+}
